@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>永联农耕园 · 实时客流识别</title><link rel="icon" href="data:,">
+<style>@@STYLE@@
+header .wrap{height:66px}.chip{color:var(--forest);font:13px var(--mono)}
+#quit{color:#7a382c}.title p{overflow-wrap:anywhere}#display{cursor:crosshair;max-height:60vh;object-fit:contain}
+#ground{max-height:46vh}.playbar #play{min-width:62px;font-size:13px}#time{min-width:47px}
+#stat{font:12px var(--mono);margin-left:auto;color:#c1eadf}.legend i{height:10px;border-radius:50%}
+#status[data-stop]{background:#f4e8d5;color:#775432}#status[data-stop]:before{background:#b17922}
+#message{color:#a03e18;background:#fff2dc;border-radius:8px;padding:10px 14px;margin:10px 0}
+#zone{background:white;border:1px solid #cbd7ca;padding:6px 8px;margin-left:6px}
+#export:disabled{opacity:.46}.minor{overflow-wrap:anywhere}.row.opts{gap:8px}.tabs button{padding:0 12px}
+footer.row{gap:12px;flex-wrap:wrap}footer a{color:inherit}
+@media(max-width:680px){.chip{display:none}.tabs{display:grid;grid-template-columns:1fr 1fr}.playbar{flex-wrap:wrap;padding:8px}#stat{font-size:11px}.title{gap:10px}.tabs button{height:32px}#display{max-height:52vh}}
+</style></head><body>
+<header><div class="wrap"><div class="brand">@@LOGO@@<div><b>永联农耕园</b><small>YONGLIAN PARK</small></div></div>
+<div class="group"><span class="chip">YOLOX-S　/　@@ENGINE@@</span><button class="secondary" id="quit">停止服务</button></div></div></header>
+<main class="wrap"><div class="title"><div><h1>实时客流识别</h1><p id="source">正在读取视频…</p></div>
+<div class="tabs"><button id="square">户外广场</button><button id="hall">室内通道</button><button id="local">打开视频</button><button id="cam">本机摄像头</button></div></div>
+<input type="file" id="file" accept="video/*,.mov,.mp4,.webm" hidden>
+<div id="message" role="alert" hidden></div>
+<div class="viewer"><section>
+<div class="row topline"><div class="group"><h2>行人检测</h2><span id="status" class="pill">准备中</span></div><label class="switch">检测框<input id="show" type="checkbox" checked></label></div>
+<div class="screen"><canvas width="1200" height="900" id="display" aria-label="选中行人查看轨迹"></canvas>
+<div class="playbar"><button id="play">暂停</button><span id="time" class="clock"></span><input id="seek" aria-label="视频进度" type="range" min="0" step=".04" value="0"><span id="stat">等待首帧</span></div></div>
+<div class="row opts"><label class="minor">Mac 单点联动<select id="zone"><option value="-1">关闭</option></select></label><button class="secondary" id="export" disabled>导出本帧位置 ↓</button></div>
+<p class="minor" id="binding"></p>
+</section><section>
+<div class="row topline"><h2>相对位置与热力</h2><div class="group"><label class="switch">轨迹<input id="trails" type="checkbox" checked></label><label class="switch">热力<input id="heat" type="checkbox" checked></label></div></div>
+<div class="kpis"><div><span>当前检出</span><strong id="people">—</strong><small>人</small></div><div><span>可投影</span><strong id="located">—</strong><small>人</small></div><div><span>移动中</span><strong id="moving">—</strong><small>人</small></div></div>
+<canvas width="900" height="780" id="ground" aria-label="行人落脚点"></canvas><div class="legend" id="key"></div><div id="item">点击检测框或圆点查看对应轨迹。</div>
+</section></div>
+<footer class="row"><span>仅在本机处理 · 未标定坐标仅表示画面相对位置 · <a href="https://supervision.roboflow.com/assets/" target="_blank" rel="noreferrer">实拍样片来源</a></span><span id="total" class="num">ONNX Runtime</span></footer></main>
+<script>const token="@@TOKEN@@",zones=@@ZONES@@;
+@@DRAW@@
+@@UI@@
+</script></body></html>

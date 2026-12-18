@@ -1,0 +1,53 @@
+name: YonglianNav
+options:
+  bundleIdPrefix: cn.yonglian
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    CLANG_CXX_LANGUAGE_STANDARD: c++20
+    CLANG_ENABLE_OBJC_ARC: YES
+    GCC_OPTIMIZATION_LEVEL: s
+    MTL_FAST_MATH: YES
+    TARGETED_DEVICE_FAMILY: "1"
+    # Set the signing team in Xcode.
+    CODE_SIGN_STYLE: Automatic
+  configs:
+    Debug:
+      GCC_OPTIMIZATION_LEVEL: "1"
+targets:
+  YonglianNav:
+    type: application
+    platform: iOS
+    sources:
+      - path: YonglianNav
+        excludes: ["**/*.metal", "Info.plist"]
+      - path: Build/park
+        type: folder
+        buildPhase: resources
+    postCompileScripts:
+      - name: 打包着色器源码（运行时编译）
+        script: |
+          D="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/shaders"
+          mkdir -p "$D"
+          cp "$SRCROOT"/Flagship/Upstream/metal/* "$SRCROOT/Flagship/Core/flagship.metal" "$D/"
+          cp "$SRCROOT/YonglianNav/Engine/Shaders.metal" "$SRCROOT/YonglianNav/Engine/ShaderTypes.h" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: Flagship/App/Flagship.entitlements
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        PRODUCT_BUNDLE_IDENTIFIER: cn.yonglian.nav3d
+        PRODUCT_NAME: 永联导览
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "11"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: 永联导览
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleDarkContent
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: 在园区内用你的位置在 3D 实景里标出你在哪，并沿园路步行导航。
+        INFOPLIST_KEY_UIRequiredDeviceCapabilities: metal
+        INFOPLIST_FILE: YonglianNav/Info.plist
+        OTHER_LDFLAGS: "-framework Metal -framework MetalKit -framework CoreLocation -framework CoreMotion -framework MapKit -framework AVFoundation -framework CoreText -framework ImageIO -framework QuartzCore -framework UIKit -framework CoreGraphics -framework Foundation"
