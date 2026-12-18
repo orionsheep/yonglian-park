@@ -405,7 +405,15 @@ inline NSString* levelName(float level) { return @[@"空闲", @"较空", @"适�
 - (void)pollCrowd:(double)now {
  if (!link->crowdOn.load() || now - crowdAt < 3) return;
  crowdAt = now;
- if (crowdFile) { NSData* d = [NSData dataWithContentsOfFile:crowdFile]; if (d) [self applyCrowd:[NSJSONSerialization JSONObjectWithData:d options:0 error:nil] names:nil]; return; }
+ if (crowdFile) {
+  NSData* d = [NSData dataWithContentsOfFile:crowdFile];
+  id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+  BOOL valid = [j isKindOfClass:NSDictionary.class] && [j[@"points"] isKindOfClass:NSArray.class];
+  if(valid && j[@"expiresAt"]) valid = [j[@"expiresAt"] isKindOfClass:NSNumber.class] && [j[@"expiresAt"] doubleValue] > NSDate.date.timeIntervalSince1970;
+  crowdSource = valid ? ([j[@"source"] isEqual:@"pilot-test"] ? @"双路测试" : @"接口") : @"数据失效";
+  [self applyCrowd:valid ? j : @{@"points":@[]} names:nil];
+  return;
+ }
  if (crowdURL) {
   __weak GNService* w = self;
   [[NSURLSession.sharedSession dataTaskWithURL:[NSURL URLWithString:crowdURL] completionHandler:^(NSData* d, NSURLResponse*, NSError*) {
