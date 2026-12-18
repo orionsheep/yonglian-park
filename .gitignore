@@ -17,4 +17,8 @@ iOS/Build/park/*
 !iOS/Build/park/miniapp/
 iOS/Build/park/miniapp/*
 !iOS/Build/park/miniapp/清单.json
-vision/app/data/
+vision/app/data/*
+!vision/app/data/SHA256SUMS
+!vision/app/data/yolox_s.onnx
+!vision/app/data/square.mp4
+!vision/app/data/hall.mp4

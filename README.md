@@ -121,14 +121,15 @@ zsh build-study.sh
 
 **iPhone**　iOS 18+。在 `iOS/` 目录准备完整的 `Build/park/` 场景包，按 [project.yml](iOS/project.yml) 用 XcodeGen 生成工程，在 Xcode 中配置签名。可从 [导航界面](iOS/YonglianNav/App/MainViewController.mm)、[定位模式](iOS/YonglianNav/App/PositionMode.inc)、[路线计算](iOS/YonglianNav/Engine/Nav.hpp) 和 [游线与分类](iOS/YonglianNav/App/Places.mm) 阅读实现。
 
-**本地视觉推理**　在 Apple Silicon Mac 准备 Python 3.9–3.12，将 `yolox_s.onnx`、`square.mp4` 和 `hall.mp4` 放入 `vision/app/data/`。权重需匹配服务端 SHA-256 校验。依赖安装后执行以下脚本，优先用 Core ML，初始化失败时回退 CPU。
+**本地视觉推理**　在 Apple Silicon Mac 准备 Python 3.9–3.12，仓库 [vision/app/data](vision/app/data) 已含 YOLOX-S 权重和两段实拍样片。权重需匹配服务端 SHA-256 校验。执行以下脚本安装依赖、校验两段样片并启动推理，优先用 Core ML，初始化失败时回退 CPU。
 
 ```sh
 cd vision
 zsh 安装依赖.command
+.venv/bin/python check.py
 zsh 启动实时推理.command
 ```
 
 页面可选择户外广场、室内通道、本地视频或授权本机摄像头。实时推理对当前帧计算，负载较高时跳帧。参赛视频展示推理回放。详见 [操作与联动说明](vision/使用说明.md)。
 
-**资源范围**　公开仓库提供源码、示例和可独立运行的网页。完整航拍、原生场景几何与纹理、模型权重、实拍视频需另行准备。模型来自 [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0)，测试样片来自 [Roboflow Supervision](https://supervision.roboflow.com/assets/)。
+**资源范围**　公开仓库提供源码、示例和可独立运行的网页。完整航拍、原生场景几何与纹理需另行准备。视觉推理权重及两段演示样片已随仓库提供。模型来自 [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0)，测试样片来自 [Roboflow Supervision](https://supervision.roboflow.com/assets/)。
