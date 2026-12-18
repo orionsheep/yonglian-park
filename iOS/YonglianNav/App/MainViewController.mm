@@ -1,3 +1,4 @@
+#import "PlanImport.h"
 // 主界面：Metal 三维场景 + i永联 小程序式的地图页（底部分类面板、列表、详情卡、分类/路线按钮）+ 3D 步行导航。
 // 小程序地图页功能对照见 ios/README.md「与小程序的导航功能对照」。
 #import "MainViewController.h"
@@ -106,6 +107,7 @@ static NSString *const PositionKey = @"YLPositionMode";
  UIView* _sheet; NSLayoutConstraint* _sheetH; CGFloat _sheetStart; UITableView* _table; UIStackView* _tabBar; NSArray<UIButton*>* _tabButtons;
  UIView* _card; UIImageView* _cardThumb; UILabel *_cardTitle, *_cardSub, *_cardText; UIButton *_cardGo, *_cardMaps;
  UIView* _routes; UIStackView* _routeList; int _routeActive, _routeStop;
+ NSDictionary* _webPlan;
  // 导航
  UIView* _banner; UIImageView* _bannerIcon; UILabel *_bannerMain, *_bannerSub;
  UIView* _navBar; UILabel *_navMain, *_navSub; UIButton *_navFollow, *_navEnd, *_navNext, *_navView;
@@ -894,6 +896,40 @@ static NSString* turnWord(int t) {
 }
 
 // ---------------- 推荐游线（左侧「路线」） ----------------
+- (void)importPlan {
+ UIAlertController *a=[UIAlertController alertControllerWithTitle:@"导入行程" message:@"粘贴网页导出文件末尾的 YL1 行。导入后将显示计划时间，仍需手动前往下一站。" preferredStyle:UIAlertControllerStyleAlert];
+ [a addTextFieldWithConfigurationHandler:^(UITextField *f){ f.placeholder=@"YL1 …"; f.autocorrectionType=UITextAutocorrectionTypeNo; }];
+ __weak UIAlertController *dialog=a;
+ if(_webPlan) [a addAction:[UIAlertAction actionWithTitle:@"清除已导入行程" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action){
+  self->_webPlan=nil;
+  [NSUserDefaults.standardUserDefaults removeObjectForKey:@"YLPlan1"];
+  [self refreshPlanLabels];
+ }]];
+ [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+ [a addAction:[UIAlertAction actionWithTitle:@"导入" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+  for(int i=0;i<int(self->_places.routes.size());i++){
+   auto& route=self->_places.routes[i];
+   NSMutableArray *names=[NSMutableArray array];
+   for(int k:route.stops) [names addObject:self->_places.spots[k].name];
+   NSDictionary *plan=YLPlan(dialog.textFields.firstObject.text,route.name,names);
+   if(!plan) continue;
+   self->_webPlan=plan;
+   [NSUserDefaults.standardUserDefaults setObject:dialog.textFields.firstObject.text forKey:@"YLPlan1"];
+   [self refreshPlanLabels];
+   [self toast:[NSString stringWithFormat:@"%@ 已导入，点开始游览",route.name]];
+   return;
+  }
+  [self toast:@"行程无效或站序与本机不匹配"];
+ }]];
+ [self presentViewController:a animated:YES completion:nil];
+}
+- (void)refreshPlanLabels {
+ for(int i=0;i<int(_places.routes.size());i++){
+  auto& r=_places.routes[i];
+  UILabel *label=(UILabel*)[_routeList.arrangedSubviews[i] viewWithTag:801];
+  label.text=[_webPlan[@"route"] isEqual:r.name]?[r.name stringByAppendingString:@" · 已导入"]:r.name;
+ }
+}
 - (void)buildRoutes {
  _routes = shadowed([UIView new]); _routes.backgroundColor = st::paper(.98); _routes.layer.cornerRadius = 16; _routes.hidden = YES;
  _routes.translatesAutoresizingMaskIntoConstraints = NO; [self.view addSubview:_routes];
@@ -901,14 +937,19 @@ static NSString* turnWord(int t) {
  UIButton* close = [UIButton systemButtonWithImage:[UIImage systemImageNamed:@"xmark.circle.fill"] target:self action:@selector(closeRoutes)];
  close.tintColor = st::hex(0xb9ad95); close.translatesAutoresizingMaskIntoConstraints = NO;
  _routeList = [UIStackView new]; _routeList.axis = UILayoutConstraintAxisVertical; _routeList.spacing = 10; _routeList.translatesAutoresizingMaskIntoConstraints = NO;
- for (UIView* v in @[t, close, _routeList]) [_routes addSubview:v];
+ UIButton *load=pillButton(@"导入行程",nil,st::olive(),UIColor.whiteColor,12);
+ load.translatesAutoresizingMaskIntoConstraints=NO;
+ [load addTarget:self action:@selector(importPlan) forControlEvents:UIControlEventTouchUpInside];
+ for (UIView* v in @[t, load, close, _routeList]) [_routes addSubview:v];
  for (int i = 0; i < int(_places.routes.size()); i++) {
   auto& r = _places.routes[i];
   UIView* row = [UIView new]; row.backgroundColor = st::cream(); row.layer.cornerRadius = 10;
-  UILabel* n = [UILabel new]; n.font = st::song(16); n.textColor = st::umber(); n.text = r.name;
+  UILabel* n = [UILabel new]; n.font = st::song(16); n.textColor = st::umber(); n.text = r.name; n.tag=801;
   UILabel* s = [UILabel new]; s.font = [UIFont systemFontOfSize:11.5]; s.textColor = st::hex(0x7d6c4c); s.numberOfLines = 2;
   NSMutableArray* names = [NSMutableArray array];
   for (int k : r.stops) [names addObject:_places.spots[k].name];
+  NSDictionary *saved=YLPlan([NSUserDefaults.standardUserDefaults stringForKey:@"YLPlan1"],r.name,names);
+  if(saved){ _webPlan=saved; n.text=[r.name stringByAppendingString:@" · 已导入"]; }
   s.text = [NSString stringWithFormat:@"%zu 站 · %.1f 公里 · 步行约 %.0f 分钟\n%@", r.stops.size(), r.meters / 1000, r.meters / 1.2 / 60, [names componentsJoinedByString:@" → "]];
   UIButton* show = pillButton(@"看路线", nil, st::cream(), st::olive(), 12); show.tag = i; show.layer.borderColor = st::olive(.5).CGColor; show.layer.borderWidth = 1; show.layer.cornerRadius = 15;
   [show addTarget:self action:@selector(tapPreview:) forControlEvents:UIControlEventTouchUpInside];
@@ -927,6 +968,7 @@ static NSString* turnWord(int t) {
   [_routes.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor], [_routes.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
   [_routes.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
   [t.topAnchor constraintEqualToAnchor:_routes.topAnchor constant:16], [t.leadingAnchor constraintEqualToAnchor:_routes.leadingAnchor constant:16],
+  [load.centerYAnchor constraintEqualToAnchor:t.centerYAnchor], [load.trailingAnchor constraintEqualToAnchor:close.leadingAnchor constant:-15],
   [close.centerYAnchor constraintEqualToAnchor:t.centerYAnchor], [close.trailingAnchor constraintEqualToAnchor:_routes.trailingAnchor constant:-12],
   [_routeList.topAnchor constraintEqualToAnchor:t.bottomAnchor constant:12], [_routeList.leadingAnchor constraintEqualToAnchor:_routes.leadingAnchor constant:12],
   [_routeList.trailingAnchor constraintEqualToAnchor:_routes.trailingAnchor constant:-12],
@@ -1179,7 +1221,10 @@ static NSString* turnSymbol(int t) {
  if (_nav.arrived) {
   _bannerIcon.image = [UIImage systemImageNamed:@"flag.checkered"];
   _bannerMain.text = _nav.endGapMeters()>15?@"已到附近园路":[NSString stringWithFormat:@"已到达 %@", @(_nav.targetName.c_str())];
-  _bannerSub.text = _nav.endGapMeters()>15?[NSString stringWithFormat:@"距景点标记约 %.0f 米，请看现场指引",_nav.endGapMeters()]:_routeActive >= 0 ? @"点「下一站」继续游线" : @"导航结束，可以看看周围";
+  NSString *next=@"点「下一站」继续游线";
+  if(_routeActive>=0 && [_webPlan[@"route"] isEqual:_places.routes[_routeActive].name] && (NSUInteger)_routeStop < [_webPlan[@"stay"] count])
+   next=YLStop(_webPlan,_routeStop);
+  _bannerSub.text = _nav.endGapMeters()>15?[NSString stringWithFormat:@"距景点标记约 %.0f 米，请看现场指引",_nav.endGapMeters()]:_routeActive >= 0 ? next : @"导航结束，可以看看周围";
   _navMain.text = _nav.endGapMeters()>15?@"已到附近":@"已到达"; _navSub.text = _nav.simulated ? @"模拟步行 · 非实时定位" : @"GPS 定位";
   [self updateFollowButton];
   return;

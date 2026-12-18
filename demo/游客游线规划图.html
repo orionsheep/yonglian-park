@@ -108,7 +108,9 @@ svg.onpointermove=e=>{if(!drag)return;const u=1/svg.getScreenCTM().a;box[0]=drag
 svg.onpointerup=e=>{if(drag&&drag.mark!=null&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)pick(Number(drag.mark));drag=null}
 svg.onpointercancel=()=>drag=null
 $('save').onclick=()=>{
- const rows=['永联农耕园 · '+r.name,hh(start)+' 出发　'+hh(finish)+' 结束　共 '+r.meters+' 米　'+duration(finish-start),'步速 '+$('speed').selectedOptions[0].textContent,...r.stops.map((p,i)=>(i+1)+'. '+p.name+'　'+hh(arrival[i])+' 到达　停留 '+p.stay+' 分钟　累计 '+p.at+' 米'),'行程为预估，未计排队与临时封路。现场请遵循园区指引。']
+ const rows=['永联农耕园 · '+r.name,hh(start)+' 出发　'+hh(finish)+' 结束　共 '+r.meters+' 米　'+duration(finish-start),'步速 '+$('speed').selectedOptions[0].textContent,...r.stops.map((p,i)=>(i+1)+'. '+p.name+'　'+hh(arrival[i])+' 到达　停留 '+p.stay+' 分钟　累计 '+p.at+' 米'),'行程为预估，未计排队与临时封路。现场请遵循园区指引。',
+ 'iPhone 路线 → 导入行程，粘贴下一行',
+ 'YL1 '+JSON.stringify({route:r.name,names:r.stops.map(p=>p.name),stay:r.stops.map(p=>p.stay),eta:arrival.map(Math.round)})]
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/plain;charset=utf-8'}));a.download=r.name+'-游园行程.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 window.onresize=view;mode(0)
