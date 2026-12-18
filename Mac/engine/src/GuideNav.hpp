@@ -90,6 +90,7 @@ inline NSString* levelName(float level) { return @[@"空闲", @"较空", @"适�
  std::vector<Agent> agents; std::vector<std::vector<int>> hotCells; float cellWorld; double simAt;
 }
 - (instancetype)initWithLink:(yl::GuideLink*)l root:(NSString*)root;
+- (BOOL)pathFrom:(simd_double2)from to:(simd_double2)to into:(std::vector<simd_float2>&)points study:(BOOL)study;
 - (BOOL)navigateFrom:(simd_double2)from to:(simd_double2)to name:(NSString*)name simulated:(BOOL)sim;
 - (void)stop;
 - (void)tick:(double)now;
@@ -241,33 +242,40 @@ inline NSString* levelName(float level) { return @[@"空闲", @"较空", @"适�
  printf("导航：精细区 %d 格改用模型勘测（铺装 %d 格）\n", changed, paved); fflush(stdout);
  if (navigating && hasLast && ![self navigateFrom:lastFrom to:lastTo name:lastName simulated:lastSim]) [self stop];
 }
-- (BOOL)navigateFrom:(simd_double2)from to:(simd_double2)to name:(NSString*)name simulated:(BOOL)sim {
+- (BOOL)pathFrom:(simd_double2)from to:(simd_double2)to into:(std::vector<simd_float2>&)points study:(BOOL)study {
  if (!gridOK) return NO;
  simd_int2 s = [self cell:from], g = [self cell:to];
- if (!grid.snapXY(s, 2, fine?96:40) && !grid.snapXY(s, 4, fine?144:58)) return NO;
+ if (!grid.snapXY(s, 2, study?(fine?72:30):(fine?96:40)) && !grid.snapXY(s, 4, fine?144:58)) return NO;
  if (!grid.snapXY(g, 2, fine?72:30) && !grid.snapXY(g, 4, fine?144:58)) return NO;  // 目标在建筑/水面中心时，落到最近的路上
- double t0 = CACurrentMediaTime();
+
  auto cells = grid.astar(s, g);
  if (cells.size() < 2) return NO;
- hasLast = YES; lastFrom = from; lastTo = to; lastName = name; lastSim = sim;
- route.clear(); cum.clear();
- for (auto c : cells) route.push_back([self worldOfCell:c]);  // 从最近的路面格出发（起点在屋里、水边时也是从路上开始）
+
+ points.clear();
+ for (auto c : cells) points.push_back([self worldOfCell:c]);  // 从最近的路面格出发（起点在屋里、水边时也是从路上开始）
   auto costAt = [&](simd_float2 p) { auto c = [self cell:simd_make_double2(p.x, p.y)]; return int(grid.at(c.x, c.y)); };
   auto gridXY = [&](simd_float2 p){auto w=simd_make_double2(p.x,p.y);if(fine)return (w-simd_make_double2(fx0,fy0))/double(fcell);return toGuide(w)*gscale;};
   auto chordOK = [&](simd_float2 p, simd_float2 q, int lim) {
    return grid.chord(gridXY(p),gridXY(q),lim);
   };
-  for (int it = 0; it < 2 && route.size() > 2; it++) {
-   std::vector<simd_float2> q{route.front()};
-   for (size_t i = 1; i + 1 < route.size(); i++) {
-    simd_float2 a = route[i - 1], b = route[i], c = route[i + 1];
+  for (int it = 0; it < 2 && points.size() > 2; it++) {
+   std::vector<simd_float2> q{points.front()};
+   for (size_t i = 1; i + 1 < points.size(); i++) {
+    simd_float2 a = points[i - 1], b = points[i], c = points[i + 1];
     int lim = std::max(3, costAt(b));
     float t = .25f; simd_float2 p1, p2;
     for (; t > .03f; t *= .5f) { p1 = b + (a - b) * t; p2 = b + (c - b) * t; if (chordOK(p1, p2, lim)) break; }
     if (t > .03f) { q.push_back(p1); q.push_back(p2); } else q.push_back(b);
    }
-   q.push_back(route.back()); route.swap(q);
+   q.push_back(points.back()); points.swap(q);
   }
+ return YES;
+}
+- (BOOL)navigateFrom:(simd_double2)from to:(simd_double2)to name:(NSString*)name simulated:(BOOL)sim {
+ double t0 = CACurrentMediaTime();
+ if (![self pathFrom:from to:to into:route study:NO]) return NO;
+ hasLast = YES; lastFrom = from; lastTo = to; lastName = name; lastSim = sim;
+ cum.clear();
  endGap=simd_length(route.back()-simd_make_float2(to.x,to.y))*gn::MeterPerUnit;
  float L = 0; cum.push_back(0);
  for (size_t i = 1; i < route.size(); i++) { L += simd_length(route[i] - route[i - 1]); cum.push_back(L); }

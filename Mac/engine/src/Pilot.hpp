@@ -443,6 +443,7 @@ struct Pilot{
   float heading=ang.az;
   if(r.kind==GuideKind::Overview)heading=-35.6f;
   else if(simd_length(toward)>12.f)heading=atan2f(toward.x,toward.y)/rad;
+  if(r.planDistance>0){slant=r.planDistance;pitch=67;heading=r.planAz;}
   F3 dir{sinf(heading*rad),cosf(heading*rad),0};
   F3 end=focus-dir*(slant*cosf(pitch*rad))+v3(slant*sinf(pitch*rad));
   // 夹在精细重建区内；目标在区外（或终点被夹）时停在区内最近处、抬高并看向目标，且不环绕
@@ -466,7 +467,7 @@ struct Pilot{
   flight.a=from;flight.b=mid;flight.c=end;flight.focus=focus;
   flight.az0=ang.az;flight.el0=ang.el;flight.turn=0;
   flight.label=r.label.empty()?string("目标"):r.label;
-  targetAngle=std::clamp(targetAngle,50.f,85.f);
+  targetAngle=r.planDistance>0?r.planFov:std::clamp(targetAngle,50.f,85.f);
   note("飞往 "+flight.label,flight.duration+.4f);
   fprintf(stderr,"Flight to %s (%.1f, %.1f, %.1f): from (%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f), %.2f s, fov %.1f%s\n",
    flight.label.c_str(),focus.x,focus.y,focus.z,from.x,from.y,from.z,end.x,end.y,end.z,flight.duration,targetAngle,clipped?", outside core":"");

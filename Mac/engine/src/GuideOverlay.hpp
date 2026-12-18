@@ -179,7 +179,7 @@ fragment float4 overlayFS(O i [[stage_in]], texture2d<float> t [[texture(0)]], t
    if (bestCost < 6.5f * Meter) { off[i] = bestOff; ok[i] = 1; snapped++; }
   }
   // 3 平滑横移量：没吸到的点沿用前后吸到的值，再做两遍滑动平均，避免锯齿
-  for (size_t i = 0; i < q.size(); i++) if (!ok[i]) {
+  for (size_t i = 0; !surveyed && i < q.size(); i++) if (!ok[i]) {
    long a = long(i), b = long(i);
    while (a >= 0 && !ok[a]) a--; while (b < long(q.size()) && !ok[b]) b++;
    off[i] = a >= 0 && b < long(q.size()) ? (off[a] + off[b]) * .5f : a >= 0 ? off[a] : b < long(q.size()) ? off[b] : 0;

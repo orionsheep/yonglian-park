@@ -23,6 +23,7 @@ struct Runner {
  void publish(Pilot&p){
   auto&g=input.guide;const Lens&cam=p.v.camera;
   F3 e=cam.eye.xyz,f=cam.front.xyz;
+  if(g.studyOn.load()){std::lock_guard hold(g.lock);g.projection={e,f,cam.right.xyz,cam.down.xyz,cam.intrinsics};}
   g.camX=e.x;g.camY=e.y;g.camZ=e.z;
   g.camAz=atan2f(f.x,f.y)/rad;g.camEl=asinf(std::clamp(f.z,-1.f,1.f))/rad;
   g.camHfov=2.f/rad*atanf(.5f/cam.intrinsics.x);

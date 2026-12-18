@@ -1,0 +1,9 @@
+{
+  "schedule": [
+    {"timeRange":"09:30-09:35","location":"东门","activityName":"集合点名","duration":"5分钟"},
+    {"location":"永联美术馆","activityName":"乡土艺术观察","duration":"25分钟"},
+    {"location":"豆腐坊","activityName":"豆浆如何凝固","duration":"30分钟"},
+    {"location":"永瓷工坊","activityName":"陶土塑形","duration":"35分钟"},
+    {"location":"东门","activityName":"返程","duration":"0分钟"}
+  ]
+}

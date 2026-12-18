@@ -228,11 +228,11 @@ static const CGFloat GSHead = 60, GSTabs = 70, GSRow = 84;
 static const CGFloat GSSeg = 66;
 - (instancetype)initWithFrame:(NSRect)r {
  if (!(self = [super initWithFrame:r])) return nil;
- titles = @[@"导览", @"客流", @"地图"]; on.assign(3, NO); taps.assign(3, nil); hot = -1;
+ titles = @[@"导览", @"客流", @"地图", @"精选线路"]; on.assign(4, NO); taps.assign(4, nil); hot = -1;
  self.wantsLayer = YES; self.layer.shadowColor = NSColor.blackColor.CGColor; self.layer.shadowOpacity = .28; self.layer.shadowRadius = 8; self.layer.shadowOffset = CGSizeMake(0, -3);
  return self;
 }
-- (NSSize)fit { return NSMakeSize(60, GSSeg * titles.count); }
+- (NSSize)fit { return NSMakeSize(68, GSSeg * titles.count); }
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { return YES; }
 - (void)updateTrackingAreas {
@@ -252,7 +252,7 @@ static const CGFloat GSSeg = 66;
   }
   [b stroke]; return;
  }
- if (NSImage* im = gm::symbol(@"map", 21, c, NSFontWeightSemibold)) {
+ if (NSImage* im = gm::symbol(i==3?@"point.topleft.down.to.point.bottomright.curvepath":@"map", 21, c, NSFontWeightSemibold)) {
   NSSize z = im.size; [im drawInRect:NSMakeRect(o.x - z.width * .5, o.y - z.height * .5, z.width, z.height) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
  }
 }

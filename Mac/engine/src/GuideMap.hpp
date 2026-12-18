@@ -704,7 +704,10 @@ inline NSTextField* gmLabel(NSView* parent,NSFont* f,NSColor* c){
  double s,tx,ty,followScale,fitScale;
  BOOL follow,userMoved,dragging,moved;
  CALayer *imageLayer,*markRoot,*nameRoot,*puck,*tip,*pin;
- CAGradientLayer* cone; CAShapeLayer *coneMask,*coreShape,*hitShape,*selRing,*selPulse,*hoverRing;
+ CAGradientLayer* cone; CAShapeLayer *itinerary,*planEdge;
+ std::vector<int> studyIDs;
+ std::shared_ptr<const std::vector<simd_float2>> planned;
+ CAShapeLayer *coneMask,*coreShape,*hitShape,*selRing,*selPulse,*hoverRing;
  NSMutableArray<CALayer*>* marks; NSMutableArray<CALayer*>* names;
  std::vector<NSSize> markSize;
  int hover,selected; std::vector<char> lit; bool anyLit;
@@ -741,6 +744,10 @@ inline NSTextField* gmLabel(NSView* parent,NSFont* f,NSColor* c){
  imageLayer.contentsGravity=kCAGravityResize;[L addSublayer:imageLayer];
  coreShape=shape(gm::ink(.6),[NSColor colorWithWhite:1 alpha:.07],1.3);coreShape.lineDashPattern=@[@6,@4];
  hitShape=shape(gm::accent(.9),[NSColor colorWithWhite:1 alpha:.3],2);
+ planEdge=shape(gm::paper(),nil,8);
+ planEdge.lineJoin=kCALineJoinRound;planEdge.lineCap=kCALineCapRound;
+ itinerary=shape(gm::hex(0xd84e17),nil,4.5);
+ itinerary.lineJoin=kCALineJoinRound;itinerary.lineCap=kCALineCapRound;
  markRoot=[CALayer layer];[L addSublayer:markRoot];
  nameRoot=[CALayer layer];[L addSublayer:nameRoot];
  hoverRing=shape(gm::ink(.85),[NSColor colorWithWhite:1 alpha:.25],2);hoverRing.hidden=YES;
@@ -810,6 +817,17 @@ inline NSTextField* gmLabel(NSView* parent,NSFont* f,NSColor* c){
  tx=z.width*.5-CGRectGetMidX(m.crop)*s;ty=z.height*.5-CGRectGetMidY(m.crop)*s;
  [self place];
 }
+- (void)focusStudy {
+ [self fit];if(!planned||planned->empty()||data->maps.empty())return;
+ auto& m=data->maps[mapIndex];NSSize z=self.bounds.size;
+ simd_double2 lo=1e9,hi=-1e9;
+ auto include=[&](simd_double2 pt){lo=simd_min(lo,pt);hi=simd_max(hi,pt);};
+ for(auto p:*planned)include(m.toImg(simd_make_double2(p.x,p.y)));
+ for(int i:studyIDs)include(m.pos[i]);
+ s=std::clamp(std::min((z.width-190)/std::max(1.,hi.x-lo.x),(z.height-130)/std::max(1.,hi.y-lo.y)),fitScale,5.);
+ tx=z.width*.5-30-(lo.x+hi.x)*s*.5;ty=z.height*.5-(lo.y+hi.y)*s*.5;
+ userMoved=YES;[self clampView];[self place];
+}
 - (void)clampView{
  if(follow||data->maps.empty())return;
  auto& m=data->maps[mapIndex];NSSize z=self.bounds.size;
@@ -847,6 +865,14 @@ inline NSTextField* gmLabel(NSView* parent,NSFont* f,NSColor* c){
  if(follow){s=followScale;auto c=m.toImg(cam);tx=z.width*.5-c.x*s;ty=z.height*.5-c.y*s;}
  [CATransaction begin];[CATransaction setDisableActions:YES];
  imageLayer.frame=CGRectMake(m.crop.origin.x*s+tx,z.height-(CGRectGetMaxY(m.crop)*s+ty),m.crop.size.width*s,m.crop.size.height*s);
+ if(planned){
+  CGMutablePathRef line=CGPathCreateMutable();bool first=true;
+  for(auto p:*planned){CGPoint pt=[self screen:m.toImg(simd_make_double2(p.x,p.y))];
+   if(first)CGPathMoveToPoint(line,nullptr,pt.x,pt.y);else CGPathAddLineToPoint(line,nullptr,pt.x,pt.y);
+   first=false;
+  }
+  planEdge.path=itinerary.path=line;CGPathRelease(line);
+ }else planEdge.path=itinerary.path=nil;
  // 精细重建区边界
  CGMutablePathRef cp=CGPathCreateMutable();
  double cx[4]={gm::CoreLo[0],gm::CoreHi[0],gm::CoreHi[0],gm::CoreLo[0]},cy[4]={gm::CoreLo[1],gm::CoreLo[1],gm::CoreHi[1],gm::CoreHi[1]};
@@ -860,10 +886,11 @@ inline NSTextField* gmLabel(NSView* parent,NSFont* f,NSColor* c){
   bool zone=[data->spots[i].kind isEqual:@"分区"];
   CGFloat f=zone?kz:k;
   CALayer* mk=marks[i];mk.position=q;mk.bounds=CGRectMake(0,0,markSize[i].width*f,markSize[i].height*f);
-  mk.opacity=anyLit&&!lit[i]?.22:1;
+  bool onPlan=planned&&std::find(studyIDs.begin(),studyIDs.end(),int(i))!=studyIDs.end();
+  mk.opacity=planned?(onPlan?1:.17):(anyLit&&!lit[i]?.22:1);
   mk.zPosition=lit[i]?2:zone?1:0;
   if(anyLit&&lit[i]&&!zone&&nh<60){CGPathAddEllipseInRect(hp,nullptr,CGRectMake(q.x-d*.5-4,q.y-d*.5-4,d+8,d+8));nh++;}
-  bool showN=names_&&!zone&&(!anyLit||lit[i]);
+  bool showN=planned?onPlan:names_&&!zone&&(!anyLit||lit[i]);
   if(showN){CALayer* n=[self nameLayer:int(i)];n.hidden=NO;n.position=CGPointMake(q.x+d*.5+2,q.y);}
   else if(names[i]!=(id)[NSNull null])names[i].hidden=YES;
  }
@@ -1341,6 +1368,7 @@ static GMButton* gmRideButton(){
 
 // ======================= 控制器 =======================
 #include "GuideSheet.hpp"
+@class YLStudy;
 @interface GMController : NSObject<NSSearchFieldDelegate>
 {
 @public
@@ -1357,7 +1385,7 @@ static GMButton* gmRideButton(){
  CALayer* scene;
  std::vector<id> pufferImages; NSString* assetRoot;
  GNService* nav; NSTextField* crowdChip; NSString* lastNav;
- GMSheet* sheet; GMSide* side; GMPaper* legend;
+ YLStudy* study; GMSheet* sheet; GMSide* side; GMPaper* legend;
  std::vector<id> tagImages; std::vector<NSSize> tagSize;
  CGFloat tagScale; int tagHot;
 }
@@ -1369,6 +1397,10 @@ static GMButton* gmRideButton(){
 - (void)toggleCrowd;
 - (void)toggleNav;
 - (void)toggleSheet;
+- (void)toggleStudy;
+- (void)showCard;
+- (void)syncChrome;
+- (void)fly:(simd_double2)w kind:(yl::GuideKind)k label:(NSString*)t;
 - (void)composite:(NSString*)scenePNG;
 - (void)layout;
 - (void)toggle;
@@ -1378,7 +1410,14 @@ static GMButton* gmRideButton(){
 - (void)snapshot:(NSString*)base done:(void(^)(void))done;
 @end
 
+#include "StudyPlan.hpp"
 @implementation GMController
+- (void)toggleStudy {
+ if(!mini)return;
+ if(isOpen)[self closePage];
+ if(!study)study=[[YLStudy alloc] initWithGuide:self];
+ if(study.hidden)[study enter];else [study leave];
+}
 - (instancetype)initWithHost:(NSView*)h input:(yl::Input*)in root:(NSString*)root{
  if(!(self=[super init]))return nil;
  host=h;input=in;selected=-1;lastState=-1;assetRoot=root;
@@ -1433,7 +1472,7 @@ static GMButton* gmRideButton(){
  }
  side=[[GMSide alloc] initWithFrame:NSMakeRect(0,0,60,198)];[host addSubview:side];
  {
-  side->taps[0]=^{[w toggleSheet];};side->taps[1]=^{[w toggleCrowd];};side->taps[2]=^{[w openPage];};
+  side->taps[0]=^{[w toggleSheet];};side->taps[1]=^{[w toggleCrowd];};side->taps[2]=^{[w openPage];};side->taps[3]=^{[w toggleStudy];};
  }
  page=[[GMPage alloc] initWithData:data];page.hidden=YES;[host addSubview:page];
  page->canvas->onPick=^(int i){[w pick:i];};
@@ -1470,6 +1509,7 @@ static GMButton* gmRideButton(){
  if(const char* th=getenv("YL_CARD_THEME")){card->theme=atoi(th);[card applyTheme];}
  if(const char* pick=getenv("YL_GUIDE_SELECT"))
   for(size_t i=0;i<data->spots.size();i++)if([data->spots[i].name isEqual:@(pick)]){selected=int(i);selKind=1;[self showCard];break;}
+ if([NSUserDefaults.standardUserDefaults boolForKey:@"YLStudy"])dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),dispatch_get_main_queue(),^{[w toggleStudy];});
  timer=[NSTimer timerWithTimeInterval:1/30. repeats:YES block:^(NSTimer*){[w tick];}];
  [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
  return self;
@@ -1485,7 +1525,7 @@ static GMButton* gmRideButton(){
    [b setNeedsDisplay:YES];
   }
  }
- BOOL show=!hiddenUI&&!isOpen&&(card.hidden||card->ride.hidden)
+ BOOL show=!input->guide.studyOn.load()&&!hiddenUI&&!isOpen&&(card.hidden||card->ride.hidden)
             &&(seated||(card.hidden&&input->nearWheel.load()));
  if(show){
   NSRect f=card.frame;
@@ -1498,7 +1538,7 @@ static GMButton* gmRideButton(){
 - (void)syncChrome{
  legend.hidden=crowdChip.hidden;
  if(side){
-  side.hidden=mini.hidden;
+  side.hidden=hiddenUI;side->on[3]=input->guide.studyOn.load();
   side->on[0]=!sheet.hidden;side->on[1]=input->guide.crowdOn.load();side->on[2]=NO;
   [side setNeedsDisplay:YES];
  }
@@ -1512,6 +1552,9 @@ static GMButton* gmRideButton(){
  CGFloat sw=std::min(360.,z.width*.34);
  sheet.frame=NSMakeRect(m,m,sw,z.height-2*m-(crowdChip.hidden?0:44));
  CGFloat cx=sheet.hidden?m:m+sw+12;
+ if(study&&!study.hidden){
+  [study arrange:m];cx=NSMaxX(study.frame)+10;
+ }
  CGFloat cw=std::min(320.,z.width-cx-m);
  card.frame=NSMakeRect(cx,m,cw,[card height]);
  NSSize fs=[side fit];
@@ -1589,10 +1632,11 @@ static GMButton* gmRideButton(){
 - (void)toggle{isOpen?[self closePage]:[self openPage];}
 - (void)openPage{
  if(!page||isOpen)return;
+ if(study&&!study.hidden)[study pauseTour];
  isOpen=YES;if(onOpenChange)onOpenChange(YES);
  page.hidden=NO;page.alphaValue=0;[page relayout];
  [host.window makeFirstResponder:page];
- if(selKind==1&&selected>=0)[page->canvas centerOn:selected minScale:page->canvas->fitScale*1.6];
+ if(study&&!study.hidden)[page->canvas focusStudy];else if(selKind==1&&selected>=0)[page->canvas centerOn:selected minScale:page->canvas->fitScale*1.6];
  [page->canvas setCamera:mini->canvas->cam az:mini->canvas->camAz fov:mini->canvas->camFov on:mini->canvas->camOn];
  [NSAnimationContext runAnimationGroup:^(NSAnimationContext* c){c.duration=.16;page.animator.alphaValue=1;}];
 }
@@ -1606,6 +1650,7 @@ static GMButton* gmRideButton(){
  if(onOpenChange)onOpenChange(NO);
 }
 - (void)setHiddenUI:(BOOL)h{
+ if(h&&study&&!study.hidden)[study leave];
  hiddenUI=h;if(!mini)return;
  mini.hidden=h;card.hidden=h||selKind==0;crowdChip.hidden=h||!input->guide.crowdOn.load();[self syncChrome];
  if(h&&!sheet.hidden){sheet.hidden=YES;[self layout];}
@@ -1621,6 +1666,7 @@ static void hasFreeSet(GMController* c,bool on){
  input->guide.flyTo(yl::FlyRequest{simd_make_float2(float(w.x),float(w.y)),k,std::string(t.UTF8String?:""),k!=yl::GuideKind::Overview});
 }
 - (void)pick:(int)i{
+ if(study&&!study.hidden)[study leave];
  if(i<0||i>=int(data->spots.size()))return;
  auto& p=data->spots[i];
  if(nav->navigating&&selected!=i)[nav stop];
@@ -1629,12 +1675,14 @@ static void hasFreeSet(GMController* c,bool on){
  [self closePage];[self showCard];
 }
 - (void)freeAt:(simd_double2)w{
+ if(study&&!study.hidden)[study leave];
  if(nav->navigating)[nav stop];
  selected=-1;selKind=2;freeWorld=w;hasFreeSet(self,true);
  [self fly:w kind:yl::GuideKind::Free label:@"地图选点"];
  [self closePage];[self showCard];
 }
 - (void)overview{
+ if(study&&!study.hidden)[study leave];
  if(nav->navigating)[nav stop];
  selected=-1;selKind=3;hasFreeSet(self,false);
  [self fly:simd_make_double2((gm::CoreLo[0]+gm::CoreHi[0])*.5,(gm::CoreLo[1]+gm::CoreHi[1])*.5) kind:yl::GuideKind::Overview label:@"全园俯瞰"];
@@ -1671,6 +1719,7 @@ static void hasFreeSet(GMController* c,bool on){
  else card->dist.stringValue=d<15?@"就在当前视角下方":[NSString stringWithFormat:@"距当前视角直线约 %.0f m",d];
 }
 - (void)toggleSheet{
+ if(study&&!study.hidden)[study leave];
  if(!sheet)return;
  sheet.hidden=!sheet.hidden;if(!sheet.hidden&&!input->guide.crowdOn.load()&&sheet->tab==0)sheet->tab=1;
  if(!sheet.hidden){sheet->crowdSource=nav->crowdSource;[sheet refresh];}
@@ -1706,6 +1755,7 @@ static void hasFreeSet(GMController* c,bool on){
  crowdChip.frame=NSMakeRect(15,std::floor((34-z.height)*.5),std::ceil(z.width+4),std::ceil(z.height));
 }
 - (void)toggleNav{
+ if(study&&!study.hidden)[study leave];
  if(nav->navigating){[nav stop];[self showCard];return;}
  bool ok;auto to=[self cardTarget:&ok];if(!ok){[self openPage];return;}
  NSString* name=selKind==1?data->spots[selected].name:@"地图选点";
@@ -1723,7 +1773,7 @@ static void hasFreeSet(GMController* c,bool on){
  NSString* st=[nav status];
  if(st==lastNav||[st isEqual:lastNav])return;
  lastNav=st;
- if(!nav->navigating){[self showCard];return;}
+ if(!nav->navigating){if(!study||study.hidden)[self showCard];return;}
  if(!card.hidden&&st){card->coord.stringValue=st;card->coord.textColor=gm::yl_style::cinnabar();}
 }
 - (void)showCard{
@@ -1769,6 +1819,7 @@ static void hasFreeSet(GMController* c,bool on){
  if(!mini)return;
  [self syncRide];
  [self updateTags];
+ if(study&&!study.hidden)[study step];
  NSDate* ct=nav->crowdTime;
  [nav tick:sampleTime>0?sampleTime:CACurrentMediaTime()];
  [self updateNavText];

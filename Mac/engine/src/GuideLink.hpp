@@ -15,8 +15,12 @@ struct FlyRequest {
  GuideKind kind = GuideKind::Spot;
  std::string label;            // 到达后在 HUD 提示的名字
  bool orbit = true;            // 到达后是否慢速环绕
+ float planDistance=0, planAz=0, planFov=75;
 };
 struct GuideLink {
+ struct Projection { simd_float3 eye,front,right,down; simd_float4 k; };
+ Projection projection{};
+ std::atomic<bool> studyOn{false};
  // 主线程 -> 渲染线程：请求飞往某点（新请求覆盖旧请求）
  std::mutex lock;
  std::optional<FlyRequest> pending;

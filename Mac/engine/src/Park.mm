@@ -129,7 +129,7 @@ static NSTextField* caption(NSView* parent,CGFloat size,NSFontWeight weight){
 - (void)magnifyWithEvent:(NSEvent*)e{input.post(Action::Zoom,8.f*e.magnification);}
 
 - (void)down:(unsigned)k{
- if((k==kVK_Tab||k==kVK_ANSI_I||k==kVK_ANSI_U||k==kVK_ANSI_N)&&_guide&&_guide->hiddenUI)[_guide setHiddenUI:NO];
+ if((k==kVK_ANSI_Slash||k==kVK_Tab||k==kVK_ANSI_I||k==kVK_ANSI_U||k==kVK_ANSI_N)&&_guide&&_guide->hiddenUI)[_guide setHiddenUI:NO];
  if(k==kVK_ANSI_G||k==kVK_ANSI_R||k==kVK_ANSI_Z||k==kVK_ANSI_X||
    (k>=kVK_ANSI_1&&k<=kVK_ANSI_5)||k==kVK_ANSI_6||k==kVK_ANSI_7||k==kVK_ANSI_8||k==kVK_ANSI_9) input.guide.follow=false;
  switch(k){
@@ -166,6 +166,7 @@ static NSTextField* caption(NSView* parent,CGFloat size,NSFontWeight weight){
   case kVK_ANSI_X:input.post(Action::Zoom,-1);break;
   case kVK_ANSI_Comma:input.post(Action::Trim,-.1666667f);break;
   case kVK_ANSI_Period:input.post(Action::Trim,.1666667f);break;
+  case kVK_ANSI_Slash:[self pointFree];[_guide toggleStudy];break;
   case kVK_Tab:[self pointFree];[_guide toggle];break;
   case kVK_ANSI_L:[_guide toggleLabels];break;
   case kVK_ANSI_K:[_guide toggleCardTheme];break;
@@ -207,6 +208,7 @@ static NSTextField* caption(NSView* parent,CGFloat size,NSFontWeight weight){
  else if(k==6)[self.view down:kVK_ANSI_N];
  else if(k==7)[self.view down:kVK_ANSI_J];
  else if(k==8)[self.view down:kVK_ANSI_R];
+ else if(k==9)[self.view down:kVK_ANSI_Slash];
  [self.window makeFirstResponder:self.view];
 }
 - (void)save:(id)sender {
@@ -277,6 +279,7 @@ static NSTextField* caption(NSView* parent,CGFloat size,NSFontWeight weight){
  NSMenu* guide=section(@"游园");
  op(guide,@"全园地图与搜索   Tab",kVK_Tab);op(guide,@"分类导览   I",kVK_ANSI_I);
  op(guide,@"开始或结束导航   N",kVK_ANSI_N);op(guide,@"恢复跟随或切换跟随距离   反斜杠",kVK_ANSI_Backslash);op(guide,@"地标   L",kVK_ANSI_L);
+ op(guide,@"精选线路   /",kVK_ANSI_Slash);
  op(guide,@"模拟客流   U",kVK_ANSI_U);op(guide,@"切换信息卡   K",kVK_ANSI_K);
  op(guide,@"摩天轮前   G",kVK_ANSI_G);op(guide,@"乘坐或离开   J",kVK_ANSI_J);
  op(move,@"漫游与接管   R",kVK_ANSI_R);op(move,@"切换步行与飞行   F",kVK_ANSI_F);
@@ -312,7 +315,7 @@ static NSTextField* caption(NSView* parent,CGFloat size,NSFontWeight weight){
  NSRect box=NSMakeRect(0,0,wide,wide*9./16.);
  self.window=[[NSWindow alloc] initWithContentRect:box styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
  self.window.title=@"永联农耕园";
- self.window.subtitle=@"Tab 地图   G 轮前   J 乘坐 / 离开   H 显隐   ⌘/ 帮助";
+ self.window.subtitle=@"Tab 地图   / 精选线路   G 轮前   J 乘坐 / 离开   H 显隐   ⌘/ 帮助";
  self.window.contentMinSize=NSMakeSize(600,330);
  self.window.acceptsMouseMovedEvents=YES;
  if(plan&&getenv("YL_FILM_PIPE")) self.window.ignoresMouseEvents=YES;
@@ -322,7 +325,7 @@ static NSTextField* caption(NSView* parent,CGFloat size,NSFontWeight weight){
  self.view=[[LakeView alloc] initWithFrame:box];
  self.window.contentView=self.view;self.window.delegate=self;
  if(!plan){
-  auto *bar=[NSSegmentedControl segmentedControlWithLabels:@[@"慢飞 O",@"巡航 T",@"快飞 Y",@"步行 / 起飞 F",@"刹停 B",@"导览 I",@"导航 N",@"乘坐 / 离开 J",@"漫游 R"] trackingMode:NSSegmentSwitchTrackingMomentary target:self action:@selector(moveChoice:)];
+  auto *bar=[NSSegmentedControl segmentedControlWithLabels:@[@"慢飞 O",@"巡航 T",@"快飞 Y",@"步行 / 起飞 F",@"刹停 B",@"导览 I",@"导航 N",@"乘坐 / 离开 J",@"漫游 R",@"精选线路 /"] trackingMode:NSSegmentSwitchTrackingMomentary target:self action:@selector(moveChoice:)];
   [bar sizeToFit];bar.toolTip=@"WASD 移动 · E 升 Q 降 · Shift 加速 · Option 微调 · 滚轮调速";
   NSTitlebarAccessoryViewController* ctl=[NSTitlebarAccessoryViewController new];ctl.layoutAttribute=NSLayoutAttributeRight;ctl.view=bar;
   [self.window addTitlebarAccessoryViewController:ctl];
